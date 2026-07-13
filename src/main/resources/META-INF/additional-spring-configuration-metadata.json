@@ -1,0 +1,33 @@
+{
+  "groups": [
+    {
+      "name": "mailvoidr",
+      "type": "com.mailvoidr.springboot.MailvoidrProperties",
+      "sourceType": "com.mailvoidr.springboot.MailvoidrProperties"
+    }
+  ],
+  "properties": [
+    {
+      "name": "mailvoidr.api-key",
+      "type": "java.lang.String",
+      "description": "Mailvoidr API key (mvdr_live_... or mvdr_test_...)."
+    },
+    {
+      "name": "mailvoidr.base-url",
+      "type": "java.lang.String",
+      "description": "Mailvoidr API base URL.",
+      "defaultValue": "https://api.mailvoidr.com/api/v1"
+    },
+    {
+      "name": "mailvoidr.from-address",
+      "type": "java.lang.String",
+      "description": "Default sender address when a send request omits from.",
+      "defaultValue": "hello@mailvoidr.com"
+    },
+    {
+      "name": "mailvoidr.from-name",
+      "type": "java.lang.String",
+      "description": "Default sender display name when a send request omits from_name."
+    }
+  ]
+}
