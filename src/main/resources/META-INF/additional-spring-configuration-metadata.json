@@ -10,7 +10,7 @@
     {
       "name": "mailvoidr.api-key",
       "type": "java.lang.String",
-      "description": "Mailvoidr API key (mvdr_live_... or mvdr_test_...)."
+      "description": "Mailvoidr API key (mailvoidr_live_... or mailvoidr_test_...)."
     },
     {
       "name": "mailvoidr.base-url",

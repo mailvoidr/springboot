@@ -1,6 +1,6 @@
 # Publishing the Spring Boot SDK to Maven Central
 
-The SDK is publish-ready. Follow these steps once.
+Steps 1 and 2 are only needed once per machine. For each release, set the new version in `pom.xml` and `MailvoidrDefaults.VERSION` first.
 
 ## 1. Prerequisites
 
@@ -49,17 +49,15 @@ Generate the Central portal token under **Account → Generate User Token**.
 ## 3. Dry-run locally
 
 ```bash
-cd sdks/springboot
-mvn clean verify
+./mvnw clean verify
 ```
 
 This compiles, runs tests, and attaches `-sources.jar` and `-javadoc.jar`.
 
-## 4. Publish release `0.1.0`
+## 4. Publish release `0.2.0`
 
 ```bash
-cd sdks/springboot
-mvn clean deploy -Prelease
+./mvnw clean deploy -Prelease
 ```
 
 The `release` profile enables GPG signing and the Sonatype Central Publishing plugin.
@@ -78,7 +76,7 @@ Users can then install with:
 <dependency>
     <groupId>com.mailvoidr</groupId>
     <artifactId>mailvoidr-spring-boot-starter</artifactId>
-    <version>0.1.0</version>
+    <version>0.2.0</version>
 </dependency>
 ```
 
@@ -126,6 +124,6 @@ Replace coordinates with your actual GitHub org/repo path.
 ## Version bumps
 
 1. Update `<version>` in `pom.xml`
-2. Run `mvn clean verify`
+2. Run `./mvnw clean verify`
 3. Tag `sdks/springboot/v0.x.y`
-4. Run `mvn clean deploy -Prelease`
+4. Run `./mvnw clean deploy -Prelease`

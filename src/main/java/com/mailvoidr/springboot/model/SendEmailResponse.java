@@ -6,7 +6,7 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record SendEmailResponse(
         boolean success,
-        long id,
+        String id,
         @JsonProperty("message_id") String messageId,
         String status,
         @JsonProperty("email_usage") EmailUsage emailUsage

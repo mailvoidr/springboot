@@ -23,6 +23,13 @@ public class MailvoidrException extends RuntimeException {
         this.errors = errors == null ? Collections.emptyMap() : Map.copyOf(errors);
     }
 
+    public MailvoidrException(String message, Throwable cause) {
+        super(message, cause);
+        this.statusCode = null;
+        this.errors = Collections.emptyMap();
+    }
+
+    /** Null when there was no response, for example on a timeout. */
     public HttpStatusCode getStatusCode() {
         return statusCode;
     }

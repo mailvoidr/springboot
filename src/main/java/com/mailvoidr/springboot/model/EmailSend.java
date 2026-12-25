@@ -8,7 +8,7 @@ import java.util.List;
 @JsonIgnoreProperties(ignoreUnknown = true)
 public record EmailSend(
         boolean success,
-        long id,
+        String id,
         @JsonProperty("message_id") String messageId,
         String status,
         String from,
@@ -17,6 +17,7 @@ public record EmailSend(
         String error,
         @JsonProperty("queued_at") String queuedAt,
         @JsonProperty("sent_at") String sentAt,
-        @JsonProperty("bounced_at") String bouncedAt
+        @JsonProperty("bounced_at") String bouncedAt,
+        List<EmailRecipient> recipients
 ) {
 }

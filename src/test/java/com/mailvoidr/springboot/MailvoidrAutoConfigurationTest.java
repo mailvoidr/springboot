@@ -15,7 +15,7 @@ class MailvoidrAutoConfigurationTest {
     @Test
     void registersClientWhenApiKeyIsConfigured() {
         contextRunner
-                .withPropertyValues("mailvoidr.api-key=mvdr_test_example_key")
+                .withPropertyValues("mailvoidr.api-key=mailvoidr_test_example_key")
                 .run(context -> assertThat(context).hasSingleBean(MailvoidrClient.class));
     }
 
