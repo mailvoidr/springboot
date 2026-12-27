@@ -47,7 +47,8 @@ class MailvoidrClientTest {
                 .defaultHeader("Accept", MediaType.APPLICATION_JSON_VALUE);
 
         server = MockRestServiceServer.bindTo(builder).build();
-        client = new MailvoidrClient(properties, builder.build()) {
+        RestClient restClient = builder.build();
+        client = new MailvoidrClient(properties, restClient, restClient) {
             @Override
             void pause(long millis) {
                 pauses.add(millis);
@@ -177,6 +178,59 @@ class MailvoidrClientTest {
                 .hasMessage("Mailvoidr API request failed (HTTP 502).")
                 .extracting(ex -> ((MailvoidrException) ex).getStatusCode().value()).isEqualTo(502);
         assertThat(pauses).isEmpty();
+    }
+
+    @Test
+    void sendsABatch() {
+        server.expect(requestTo(API + "/mail/send/batch")).andRespond(withStatus(HttpStatus.CONFLICT));
+        server.expect(requestTo(API + "/mail/send/batch")).andExpect(method(HttpMethod.POST))
+                .andExpect(header("Idempotency-Key", "b1"))
+                .andExpect(content().json("""
+                        {"emails": [
+                          {"from": "hello@mailvoidr.com", "from_name": "Mailvoidr", "to": ["user@example.com"], "subject": "Hi", "text": "Hi"},
+                          {"from": "bad", "from_name": "Mailvoidr", "to": ["user@example.com"]}
+                        ]}
+                        """))
+                .andRespond(withStatus(HttpStatus.ACCEPTED).contentType(MediaType.APPLICATION_JSON).body("""
+                        {"success": false, "accepted": 1, "rejected": 1, "results": [
+                          {"index": 0, "success": true, "id": "e1", "message_id": null, "status": "queued"},
+                          {"index": 1, "success": false, "status_code": 422, "error": "Bad.", "errors": {"from": ["Bad."]}}
+                        ], "email_usage": {"used": 3, "limit": null, "remaining": null}}
+                        """));
+
+        var bad = SendEmailRequest.builder().from("bad").to(List.of("user@example.com")).build();
+        var batch = client.sendBatch(List.of(EMAIL, bad), "b1");
+
+        assertThat(batch.success()).isFalse();
+        assertThat(batch.accepted()).isEqualTo(1);
+        assertThat(batch.rejected()).isEqualTo(1);
+        assertThat(batch.emailUsage().used()).isEqualTo(3);
+        assertThat(batch.results().get(0).id()).isEqualTo("e1");
+        assertThat(batch.results().get(1).statusCode()).isEqualTo(422);
+        assertThat(batch.results().get(1).errors()).isEqualTo(Map.of("from", List.of("Bad.")));
+        server.verify();
+    }
+
+    @Test
+    void explainsARefusedBatch() {
+        server.expect(requestTo(API + "/mail/send/batch")).andRespond(withStatus(HttpStatus.PAYMENT_REQUIRED)
+                .contentType(MediaType.APPLICATION_JSON).body("""
+                        {"success": false, "accepted": 0, "rejected": 1, "results": [
+                          {"index": 0, "success": false, "status_code": 402, "error": "Plan limit reached."}
+                        ]}
+                        """));
+
+        assertThatThrownBy(() -> client.sendBatch(List.of(EMAIL))).hasMessage("Plan limit reached.")
+                .extracting(ex -> ((MailvoidrException) ex).getResults().get(0).statusCode()).isEqualTo(402);
+    }
+
+    @Test
+    void neverRetriesABatchWithoutAKey() {
+        server.expect(requestTo(API + "/mail/send/batch")).andRespond(withStatus(HttpStatus.SERVICE_UNAVAILABLE));
+
+        assertThatThrownBy(() -> client.sendBatch(List.of(EMAIL), " ")).isInstanceOf(MailvoidrException.class);
+        assertThat(pauses).isEmpty();
+        server.verify();
     }
 
     @Test

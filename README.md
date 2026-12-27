@@ -88,7 +88,26 @@ With an idempotency key, a retry returns the first result and doesn't send again
 mailvoidr.send(request, "welcome-" + userId);
 ```
 
-Only reads and sends with a key are retried automatically, after a network error, 429 or 5xx.
+Only reads and sends with a key are retried automatically, after a network error, 409 (the first attempt is still running), 429 or 5xx.
+
+## Send many emails at once
+
+`sendBatch` sends up to 100 separate emails in one request. Each email is checked on its own, so one bad email doesn't stop the rest:
+
+```java
+var batch = mailvoidr.sendBatch(List.of(
+        SendEmailRequest.builder().to(List.of("jane@example.com")).subject("Hi Jane").text("Hello").build(),
+        SendEmailRequest.builder().to(List.of("sam@example.com")).subject("Hi Sam").text("Hello").build()
+), "welcome-batch-1"); // the idempotency key is optional
+
+for (var result : batch.results()) {
+    System.out.println(result.index() + " " + (result.success() ? result.id() : result.error()));
+}
+```
+
+Results come back in the order you sent the emails. If no email was accepted, it throws a `MailvoidrException` with the results in `getResults()`.
+
+A timeout or a lost connection also throws a `MailvoidrException`, and then some emails may already be on their way. Use an idempotency key, and send the same batch again with the same key: emails that went out are not sent twice.
 
 ## Test in the sandbox
 

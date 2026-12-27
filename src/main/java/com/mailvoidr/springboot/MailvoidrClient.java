@@ -2,10 +2,12 @@ package com.mailvoidr.springboot;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.mailvoidr.springboot.exception.MailvoidrException;
+import com.mailvoidr.springboot.model.BatchEmailResult;
 import com.mailvoidr.springboot.model.EmailSend;
 import com.mailvoidr.springboot.model.MailvoidrErrorResponse;
 import com.mailvoidr.springboot.model.SandboxMessage;
 import com.mailvoidr.springboot.model.SandboxMessageList;
+import com.mailvoidr.springboot.model.SendBatchResponse;
 import com.mailvoidr.springboot.model.SendEmailRequest;
 import com.mailvoidr.springboot.model.SendEmailResponse;
 import org.springframework.http.HttpHeaders;
@@ -16,6 +18,8 @@ import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientException;
 import org.springframework.web.client.RestClientResponseException;
 
+import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.concurrent.ThreadLocalRandom;
@@ -23,13 +27,15 @@ import java.util.function.Supplier;
 
 public class MailvoidrClient {
     private final RestClient restClient;
+    private final RestClient batchRestClient;
     private final MailvoidrProperties properties;
 
     public MailvoidrClient(MailvoidrProperties properties) {
-        this(properties, createRestClient(properties));
+        this(properties, createRestClient(properties, MailvoidrDefaults.TIMEOUT),
+                createRestClient(properties, MailvoidrDefaults.BATCH_TIMEOUT));
     }
 
-    MailvoidrClient(MailvoidrProperties properties, RestClient restClient) {
+    MailvoidrClient(MailvoidrProperties properties, RestClient restClient, RestClient batchRestClient) {
         if (properties.getApiKey() == null || properties.getApiKey().isBlank()) {
             throw new MailvoidrException("MAILVOIDR_API_KEY is not configured.");
         }
@@ -40,9 +46,10 @@ public class MailvoidrClient {
 
         this.properties = properties;
         this.restClient = restClient;
+        this.batchRestClient = batchRestClient;
     }
 
-    private static RestClient createRestClient(MailvoidrProperties properties) {
+    private static RestClient createRestClient(MailvoidrProperties properties, Duration readTimeout) {
         if (properties.getApiKey() == null || properties.getApiKey().isBlank()) {
             throw new MailvoidrException("MAILVOIDR_API_KEY is not configured.");
         }
@@ -53,7 +60,7 @@ public class MailvoidrClient {
 
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout((int) MailvoidrDefaults.TIMEOUT.toMillis());
-        requestFactory.setReadTimeout((int) MailvoidrDefaults.TIMEOUT.toMillis());
+        requestFactory.setReadTimeout((int) readTimeout.toMillis());
 
         return RestClient.builder()
                 .baseUrl(trimTrailingSlash(properties.getBaseUrl()))
@@ -76,20 +83,44 @@ public class MailvoidrClient {
      * 24 hours and doesn't send again.
      */
     public SendEmailResponse send(SendEmailRequest request, String idempotencyKey) {
-        SendEmailRequest payload = withDefaults(request);
+        return post(restClient, "/mail/send", withDefaults(request), idempotencyKey, SendEmailResponse.class);
+    }
+
+    /** Same as {@link #sendBatch(List, String)}, but never retried. */
+    public SendBatchResponse sendBatch(List<SendEmailRequest> emails) {
+        return sendBatch(emails, null);
+    }
+
+    /**
+     * Send up to 100 separate emails in one request. Each one is checked on its own, so some
+     * can be accepted while others are refused: look at {@code results()}, which is in the same
+     * order as {@code emails}. If no email was accepted, it throws with the reasons in
+     * {@link MailvoidrException#getResults()}. After a timeout or lost connection some may have
+     * gone out: repeat the batch with the same idempotency key.
+     *
+     * @param idempotencyKey makes the batch safe to repeat: for 24 hours, the same key doesn't
+     *                       send the emails that already went out again; may be null
+     */
+    public SendBatchResponse sendBatch(List<SendEmailRequest> emails, String idempotencyKey) {
+        BatchRequest batch = new BatchRequest(emails.stream().map(this::withDefaults).toList());
+
+        return post(batchRestClient, "/mail/send/batch", batch, idempotencyKey, SendBatchResponse.class);
+    }
+
+    private <T> T post(RestClient client, String uri, Object body, String idempotencyKey, Class<T> responseType) {
         boolean hasKey = idempotencyKey != null && !idempotencyKey.isBlank();
 
-        return exchange(hasKey, () -> restClient.post()
-                .uri("/mail/send")
+        return exchange(hasKey, () -> client.post()
+                .uri(uri)
                 .headers(headers -> {
                     if (hasKey) {
                         headers.set("Idempotency-Key", idempotencyKey);
                     }
                 })
                 .contentType(MediaType.APPLICATION_JSON)
-                .body(payload)
+                .body(body)
                 .retrieve()
-                .body(SendEmailResponse.class));
+                .body(responseType));
     }
 
     /** Delivery status of a live send. Needs a live key. */
@@ -232,7 +263,7 @@ public class MailvoidrClient {
     }
 
     /**
-     * Retries after a network error, 429 or 5xx, but only when {@code canRetry} says that
+     * Retries after a network error, 409, 429 or 5xx, but only when {@code canRetry} says that
      * repeating the request is harmless.
      */
     private <T> T exchange(boolean canRetry, Supplier<T> request) {
@@ -242,7 +273,8 @@ public class MailvoidrClient {
                 return field(request.get());
             } catch (RestClientResponseException exception) {
                 int status = exception.getStatusCode().value();
-                if (!retry || (status != 429 && status < 500)) {
+                // 409: an earlier attempt with the same idempotency key is still running.
+                if (!retry || (status != 409 && status != 429 && status < 500)) {
                     throw toException(exception);
                 }
                 pause(delay(attempt, exception.getResponseHeaders()));
@@ -258,19 +290,27 @@ public class MailvoidrClient {
     }
 
     private static MailvoidrException toException(RestClientResponseException exception) {
+        MailvoidrErrorResponse error = readError(exception);
+        String message = present(error.error())
+                .or(() -> present(error.message()))
+                .or(() -> firstBatchError(error.results()))
+                .orElse("Mailvoidr API request failed (HTTP " + exception.getStatusCode().value() + ").");
+        return new MailvoidrException(message, exception.getStatusCode(), error.errors(), error.results());
+    }
+
+    private static MailvoidrErrorResponse readError(RestClientResponseException exception) {
         MailvoidrErrorResponse error = null;
         try {
             error = exception.getResponseBodyAs(MailvoidrErrorResponse.class);
         } catch (RuntimeException ignored) {
             // Not JSON, for example an HTML page from a proxy. The status still says enough.
         }
+        return error == null ? new MailvoidrErrorResponse(false, null, null, null, null) : error;
+    }
 
-        String message = error == null ? null
-                : present(error.error()).orElse(present(error.message()).orElse(null));
-        if (message == null) {
-            message = "Mailvoidr API request failed (HTTP " + exception.getStatusCode().value() + ").";
-        }
-        return new MailvoidrException(message, exception.getStatusCode(), error == null ? null : error.errors());
+    /** A batch where every email was refused has its reasons in the results. */
+    private static Optional<String> firstBatchError(List<BatchEmailResult> results) {
+        return results == null || results.isEmpty() ? Optional.empty() : present(results.get(0).error());
     }
 
     private static long delay(int attempt, HttpHeaders headers) {
@@ -288,6 +328,9 @@ public class MailvoidrClient {
             Thread.currentThread().interrupt();
             throw new MailvoidrException("Interrupted while waiting to retry.", exception);
         }
+    }
+
+    record BatchRequest(List<SendEmailRequest> emails) {
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
