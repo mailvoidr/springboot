@@ -243,7 +243,8 @@ public class MailvoidrClient {
                 request.templateVersionId(),
                 request.variables(),
                 request.trackOpens(),
-                request.trackClicks()
+                request.trackClicks(),
+                request.attachments()
         );
     }
 

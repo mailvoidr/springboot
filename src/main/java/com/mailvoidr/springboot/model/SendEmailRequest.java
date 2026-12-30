@@ -23,7 +23,8 @@ public record SendEmailRequest(
         @JsonProperty("template_version_id") String templateVersionId,
         Map<String, Object> variables,
         @JsonProperty("track_opens") Boolean trackOpens,
-        @JsonProperty("track_clicks") Boolean trackClicks
+        @JsonProperty("track_clicks") Boolean trackClicks,
+        List<Attachment> attachments
 ) {
     public static Builder builder() {
         return new Builder();
@@ -44,6 +45,7 @@ public record SendEmailRequest(
         private Map<String, Object> variables;
         private Boolean trackOpens;
         private Boolean trackClicks;
+        private List<Attachment> attachments;
 
         public Builder from(String from) {
             this.from = from;
@@ -115,6 +117,12 @@ public record SendEmailRequest(
             return this;
         }
 
+        /** Files, up to 10 MB in total. */
+        public Builder attachments(List<Attachment> attachments) {
+            this.attachments = attachments;
+            return this;
+        }
+
         public SendEmailRequest build() {
             return new SendEmailRequest(
                     from,
@@ -130,7 +138,8 @@ public record SendEmailRequest(
                     templateVersionId,
                     variables,
                     trackOpens,
-                    trackClicks
+                    trackClicks,
+                    attachments
             );
         }
     }

@@ -1,6 +1,7 @@
 package com.mailvoidr.springboot;
 
 import com.mailvoidr.springboot.exception.MailvoidrException;
+import com.mailvoidr.springboot.model.Attachment;
 import com.mailvoidr.springboot.model.SendEmailRequest;
 import com.mailvoidr.springboot.model.SendEmailResponse;
 import org.junit.jupiter.api.BeforeEach;
@@ -54,6 +55,26 @@ class MailvoidrClientTest {
                 pauses.add(millis);
             }
         };
+    }
+
+    @Test
+    void sendIncludesAttachments() {
+        server.expect(requestTo("https://api.mailvoidr.test/api/v1/mail/send"))
+                .andExpect(content().json("""
+                        {"attachments": [{"filename": "a.pdf", "content": "AP8="}]}
+                        """))
+                .andRespond(withSuccess("""
+                        {"success": true, "id": "e1", "status": "captured"}
+                        """, MediaType.APPLICATION_JSON));
+
+        client.send(SendEmailRequest.builder()
+                .to(List.of("user@example.com"))
+                .subject("Invoice")
+                .text("Hi")
+                .attachments(List.of(new Attachment("a.pdf", new byte[]{0, (byte) 255})))
+                .build());
+
+        server.verify();
     }
 
     @Test

@@ -12,11 +12,11 @@ Maven:
 <dependency>
     <groupId>com.mailvoidr</groupId>
     <artifactId>mailvoidr-spring-boot-starter</artifactId>
-    <version>0.2.0</version>
+    <version>0.3.0</version>
 </dependency>
 ```
 
-Gradle: `implementation("com.mailvoidr:mailvoidr-spring-boot-starter:0.2.0")`
+Gradle: `implementation("com.mailvoidr:mailvoidr-spring-boot-starter:0.3.0")`
 
 It needs Java 17+ and Spring Boot 3.2+.
 
@@ -79,6 +79,21 @@ mailvoidr.send(SendEmailRequest.builder()
         .variables(Map.of("name", "Riya"))
         .build());
 ```
+
+## Attachments
+
+```java
+byte[] pdf = Files.readAllBytes(Path.of("invoice.pdf"));
+
+mailvoidr.send(SendEmailRequest.builder()
+        .to(List.of("jane@example.com"))
+        .subject("Your invoice")
+        .html("<p>Your invoice is attached.</p>")
+        .attachments(List.of(new Attachment("invoice.pdf", pdf)))
+        .build());
+```
+
+Files can be up to 10 MB in total per email, or per batch. To show a picture inside the HTML, pass a content id as the fourth value, `new Attachment("logo.png", png, "image/png", "logo")`, and use it as the image source: `<img src="cid:logo">`.
 
 ## Avoid double sends
 

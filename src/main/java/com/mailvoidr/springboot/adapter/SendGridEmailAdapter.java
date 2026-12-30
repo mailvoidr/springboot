@@ -2,9 +2,11 @@ package com.mailvoidr.springboot.adapter;
 
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
+import com.mailvoidr.springboot.model.Attachment;
 import com.mailvoidr.springboot.model.SendEmailRequest;
 
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
 
@@ -40,6 +42,7 @@ public final class SendGridEmailAdapter {
                 .html(html)
                 .text(text)
                 .replyTo(replyTo)
+                .attachments(resolveAttachments(request.attachments()))
                 .build();
     }
 
@@ -103,6 +106,29 @@ public final class SendGridEmailAdapter {
         return null;
     }
 
+    private static List<Attachment> resolveAttachments(List<SendGridAttachment> attachments) {
+        if (attachments == null || attachments.isEmpty()) {
+            return null;
+        }
+
+        return attachments.stream()
+                .map(file -> {
+                    if (file == null || file.content() == null || file.filename() == null) {
+                        throw new IllegalArgumentException("SendGrid attachments need content and a filename.");
+                    }
+
+                    boolean inline = "inline".equalsIgnoreCase(file.disposition());
+
+                    return new Attachment(
+                            file.filename(),
+                            Base64.getMimeDecoder().decode(file.content()),
+                            file.type(),
+                            inline ? file.contentId() : null
+                    );
+                })
+                .toList();
+    }
+
     private static String resolveReplyTo(Object replyTo) {
         if (replyTo == null) {
             return null;
@@ -132,7 +158,27 @@ public final class SendGridEmailAdapter {
             String subject,
             List<SendGridPersonalization> personalizations,
             List<SendGridContent> content,
-            @JsonProperty("reply_to") Object replyTo
+            @JsonProperty("reply_to") Object replyTo,
+            List<SendGridAttachment> attachments
+    ) {
+        public SendGridMailRequest(
+                SendGridAddress from,
+                String subject,
+                List<SendGridPersonalization> personalizations,
+                List<SendGridContent> content,
+                Object replyTo
+        ) {
+            this(from, subject, personalizations, content, replyTo, null);
+        }
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    public record SendGridAttachment(
+            String content,
+            String type,
+            String filename,
+            String disposition,
+            @JsonProperty("content_id") String contentId
     ) {
     }
 

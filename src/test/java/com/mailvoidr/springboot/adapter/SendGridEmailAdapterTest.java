@@ -57,4 +57,31 @@ class SendGridEmailAdapterTest {
         assertThat(request.text()).isEqualTo("Plain body");
         assertThat(request.html()).isEqualTo("<p>HTML body</p>");
     }
+
+    @Test
+    void keepsAttachmentsAndSendsThemAsBase64() throws Exception {
+        String payload = """
+                {
+                  "from": {"email": "hello@example.com"},
+                  "subject": "Invoice",
+                  "personalizations": [{"to": [{"email": "user@example.com"}]}],
+                  "content": [{"type": "text/html", "value": "<p>Hi</p>"}],
+                  "attachments": [
+                    {"content": "AP8=", "filename": "a.pdf", "type": "application/pdf", "content_id": "unused"},
+                    {"content": "aGk=", "filename": "b.png", "disposition": "inline", "content_id": "logo"}
+                  ]
+                }
+                """;
+
+        SendEmailRequest request = SendGridEmailAdapter.toSendEmailRequest(
+                objectMapper.readValue(payload, SendGridEmailAdapter.SendGridMailRequest.class));
+
+        assertThat(request.attachments().get(0).content()).containsExactly(0, 255);
+        assertThat(objectMapper.readTree(objectMapper.writeValueAsString(request)).get("attachments")).isEqualTo(objectMapper.readTree("""
+                [
+                  {"filename": "a.pdf", "content": "AP8=", "content_type": "application/pdf"},
+                  {"filename": "b.png", "content": "aGk=", "content_id": "logo"}
+                ]
+                """));
+    }
 }
