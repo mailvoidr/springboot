@@ -84,4 +84,22 @@ class SendGridEmailAdapterTest {
                 ]
                 """));
     }
+
+    @Test
+    void keepsHeaders() throws Exception {
+        String payload = """
+                {
+                  "from": {"email": "hello@example.com"},
+                  "subject": "News",
+                  "personalizations": [{"to": [{"email": "user@example.com"}], "headers": {"X-A": "person"}}],
+                  "content": [{"type": "text/html", "value": "<p>Hi</p>"}],
+                  "headers": {"X-A": "all", "References": "<1@b.com>"}
+                }
+                """;
+
+        SendEmailRequest request = SendGridEmailAdapter.toSendEmailRequest(
+                objectMapper.readValue(payload, SendGridEmailAdapter.SendGridMailRequest.class));
+
+        assertThat(request.headers()).isEqualTo(java.util.Map.of("X-A", "person", "References", "<1@b.com>"));
+    }
 }

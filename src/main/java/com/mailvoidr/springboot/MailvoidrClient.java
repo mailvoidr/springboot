@@ -244,7 +244,8 @@ public class MailvoidrClient {
                 request.variables(),
                 request.trackOpens(),
                 request.trackClicks(),
-                request.attachments()
+                request.attachments(),
+                request.headers()
         );
     }
 

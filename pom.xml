@@ -6,7 +6,7 @@
 
     <groupId>com.mailvoidr</groupId>
     <artifactId>mailvoidr-spring-boot-starter</artifactId>
-    <version>0.3.0</version>
+    <version>0.4.0</version>
     <packaging>jar</packaging>
 
     <name>Mailvoidr Spring Boot Starter</name>

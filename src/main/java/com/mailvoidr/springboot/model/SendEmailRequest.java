@@ -24,7 +24,8 @@ public record SendEmailRequest(
         Map<String, Object> variables,
         @JsonProperty("track_opens") Boolean trackOpens,
         @JsonProperty("track_clicks") Boolean trackClicks,
-        List<Attachment> attachments
+        List<Attachment> attachments,
+        Map<String, String> headers
 ) {
     public static Builder builder() {
         return new Builder();
@@ -46,6 +47,7 @@ public record SendEmailRequest(
         private Boolean trackOpens;
         private Boolean trackClicks;
         private List<Attachment> attachments;
+        private Map<String, String> headers;
 
         public Builder from(String from) {
             this.from = from;
@@ -123,6 +125,12 @@ public record SendEmailRequest(
             return this;
         }
 
+        /** Extra headers, such as List-Unsubscribe. Up to 50. */
+        public Builder headers(Map<String, String> headers) {
+            this.headers = headers;
+            return this;
+        }
+
         public SendEmailRequest build() {
             return new SendEmailRequest(
                     from,
@@ -139,7 +147,8 @@ public record SendEmailRequest(
                     variables,
                     trackOpens,
                     trackClicks,
-                    attachments
+                    attachments,
+                    headers
             );
         }
     }

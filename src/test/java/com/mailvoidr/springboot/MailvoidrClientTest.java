@@ -58,6 +58,26 @@ class MailvoidrClientTest {
     }
 
     @Test
+    void sendIncludesHeaders() {
+        server.expect(requestTo("https://api.mailvoidr.test/api/v1/mail/send"))
+                .andExpect(content().json("""
+                        {"headers": {"References": "<1@b.com>"}}
+                        """))
+                .andRespond(withSuccess("""
+                        {"success": true, "id": "e1", "status": "captured"}
+                        """, MediaType.APPLICATION_JSON));
+
+        client.send(SendEmailRequest.builder()
+                .to(List.of("user@example.com"))
+                .subject("Re: Hi")
+                .text("Hi")
+                .headers(java.util.Map.of("References", "<1@b.com>"))
+                .build());
+
+        server.verify();
+    }
+
+    @Test
     void sendIncludesAttachments() {
         server.expect(requestTo("https://api.mailvoidr.test/api/v1/mail/send"))
                 .andExpect(content().json("""

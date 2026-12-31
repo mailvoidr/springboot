@@ -12,11 +12,11 @@ Maven:
 <dependency>
     <groupId>com.mailvoidr</groupId>
     <artifactId>mailvoidr-spring-boot-starter</artifactId>
-    <version>0.3.0</version>
+    <version>0.4.0</version>
 </dependency>
 ```
 
-Gradle: `implementation("com.mailvoidr:mailvoidr-spring-boot-starter:0.3.0")`
+Gradle: `implementation("com.mailvoidr:mailvoidr-spring-boot-starter:0.4.0")`
 
 It needs Java 17+ and Spring Boot 3.2+.
 
@@ -94,6 +94,21 @@ mailvoidr.send(SendEmailRequest.builder()
 ```
 
 Files can be up to 10 MB in total per email, or per batch. To show a picture inside the HTML, pass a content id as the fourth value, `new Attachment("logo.png", png, "image/png", "logo")`, and use it as the image source: `<img src="cid:logo">`.
+
+## Headers
+
+Add headers of your own, such as `List-Unsubscribe`, or `References` and `In-Reply-To` to keep a reply in its thread:
+
+```java
+mailvoidr.send(SendEmailRequest.builder()
+        .to(List.of("jane@example.com"))
+        .subject("Our news")
+        .html("<p>Hello</p>")
+        .headers(Map.of("List-Unsubscribe", "<https://yourdomain.com/unsubscribe/42>"))
+        .build());
+```
+
+Up to 50 per email. Headers Mailvoidr sets itself, such as `From`, `Subject` and `Message-ID`, are refused.
 
 ## Avoid double sends
 

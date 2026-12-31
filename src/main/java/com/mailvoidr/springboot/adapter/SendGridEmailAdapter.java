@@ -7,6 +7,7 @@ import com.mailvoidr.springboot.model.SendEmailRequest;
 
 import java.util.ArrayList;
 import java.util.Base64;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -43,6 +44,7 @@ public final class SendGridEmailAdapter {
                 .text(text)
                 .replyTo(replyTo)
                 .attachments(resolveAttachments(request.attachments()))
+                .headers(resolveHeaders(request))
                 .build();
     }
 
@@ -129,6 +131,25 @@ public final class SendGridEmailAdapter {
                 .toList();
     }
 
+    /** SendGrid allows headers on the whole email and on a personalization, which wins. */
+    private static Map<String, String> resolveHeaders(SendGridMailRequest request) {
+        Map<String, String> headers = new LinkedHashMap<>();
+
+        if (request.headers() != null) {
+            headers.putAll(request.headers());
+        }
+
+        if (request.personalizations() != null) {
+            for (SendGridPersonalization personalization : request.personalizations()) {
+                if (personalization.headers() != null) {
+                    headers.putAll(personalization.headers());
+                }
+            }
+        }
+
+        return headers.isEmpty() ? null : headers;
+    }
+
     private static String resolveReplyTo(Object replyTo) {
         if (replyTo == null) {
             return null;
@@ -159,7 +180,8 @@ public final class SendGridEmailAdapter {
             List<SendGridPersonalization> personalizations,
             List<SendGridContent> content,
             @JsonProperty("reply_to") Object replyTo,
-            List<SendGridAttachment> attachments
+            List<SendGridAttachment> attachments,
+            Map<String, String> headers
     ) {
         public SendGridMailRequest(
                 SendGridAddress from,
@@ -168,7 +190,18 @@ public final class SendGridEmailAdapter {
                 List<SendGridContent> content,
                 Object replyTo
         ) {
-            this(from, subject, personalizations, content, replyTo, null);
+            this(from, subject, personalizations, content, replyTo, null, null);
+        }
+
+        public SendGridMailRequest(
+                SendGridAddress from,
+                String subject,
+                List<SendGridPersonalization> personalizations,
+                List<SendGridContent> content,
+                Object replyTo,
+                List<SendGridAttachment> attachments
+        ) {
+            this(from, subject, personalizations, content, replyTo, attachments, null);
         }
     }
 
@@ -186,8 +219,12 @@ public final class SendGridEmailAdapter {
     public record SendGridPersonalization(
             List<SendGridAddress> to,
             List<SendGridAddress> cc,
-            List<SendGridAddress> bcc
+            List<SendGridAddress> bcc,
+            Map<String, String> headers
     ) {
+        public SendGridPersonalization(List<SendGridAddress> to, List<SendGridAddress> cc, List<SendGridAddress> bcc) {
+            this(to, cc, bcc, null);
+        }
     }
 
     @JsonIgnoreProperties(ignoreUnknown = true)
